@@ -1,0 +1,470 @@
+{
+  "type": "vector.function",
+  "description": "Ranks candidate libraries by security risk profile. Evaluates vulnerability history, security practices, dependency chain security, supply chain integrity, privilege minimization, audit history, and update discipline. Returns a probability distribution where higher scores indicate lower security risk and better security practices.",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for ranking candidate libraries by security posture",
+    "properties": {
+      "context": {
+        "type": "string",
+        "description": "Project context describing intended use case and threat model"
+      },
+      "items": {
+        "type": "array",
+        "description": "Array of candidate libraries to rank by security posture",
+        "minItems": 2,
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "context",
+      "items"
+    ]
+  },
+  "input_maps": [
+    {
+      "$starlark": "input['items']"
+    }
+  ],
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert security evaluator assessing VULNERABILITY HISTORY AND RESPONSE. Rate the library's track record with CVEs and response speed. A library with multiple CVEs patched within 48 hours with clear advisories is more trustworthy than one with a single CVE taking months to address. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the vulnerability history and response pattern of this library in context: ' + input['context'] + '\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Critical unpatched CVEs, slow response pattern (6+ months), or no security policy evident"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: CVEs present with delayed patching or poor communication"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: CVEs addressed but with inconsistent speed/transparency"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Few CVEs, all patched within 48 hours, clear advisories"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Robust security policy, rapid response, or minimal CVEs with evidence of scrutiny"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0)])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert security evaluator assessing SECURITY PRACTICES: input validation, cryptographic hygiene, secure coding patterns, and API design. This dimension captures the development culture—whether developers think adversarially about security. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the security practices of this library in context: ' + input['context'] + '\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Anti-patterns evident (hardcoded secrets, rolled crypto, no input validation)"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Some security awareness but inconsistently applied across codebase"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Decent practices with some gaps; reasonable input validation and secure coding"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Comprehensive security practices systematically applied throughout codebase"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Security-first mindset evident; APIs make insecure usage difficult"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0)])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert security evaluator assessing DEPENDENCY CHAIN SECURITY. Evaluate the security of the library's entire dependency tree—its direct and transitive dependencies. Log4Shell demonstrated that vulnerability in a deep sub-dependency can compromise thousands of applications. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the dependency chain security of this library in context: ' + input['context'] + '\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Deep dependency tree with known vulnerable or abandoned dependencies"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Broad dependencies with loose version ranges; unknown security posture of transitive deps"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Reasonable dependency count with some concerns but mostly maintained"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Minimal well-maintained dependencies; pinned versions; transparent dependency tree"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Zero or near-zero dependencies, or exceptionally well-curated tree with strong evidence"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0)])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert security evaluator assessing SUPPLY CHAIN INTEGRITY. Evaluate the trustworthiness of the library's publication and distribution mechanisms—assurance that the code you download is what the maintainers intended. SolarWinds, ua-parser-js, and event-stream were all supply chain attacks. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the supply chain integrity of this library in context: ' + input['context'] + '\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: No release signing, single maintainer with manual publish, typosquatting risk"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Some protections but gaps remain; unclear maintainer structure"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Signed releases, MFA on registry account, multiple maintainers, automated CI/CD"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Reproducible builds, provenance attestations (SLSA), robust multi-maintainer process"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.5 + output['scores'][2] * 0.75 + output['scores'][3] * 1.0)])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert security evaluator assessing PRIVILEGE MINIMIZATION. Evaluate whether the library adheres to the principle of least privilege. A JSON parser shouldn't need network access; an image resizer shouldn't read environment variables. Excessive permissions expand blast radius if compromised. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the privilege minimization of this library in context: ' + input['context'] + '\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Broad unjustified permission requests; cannot run sandboxed"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Excessive permissions for stated function"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Reasonable permissions with some overly-broad access"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Minimal justified permissions; well-scoped resource access"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Exemplary least-privilege design; granular permissions; sandbox-compatible"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0)])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert security evaluator assessing AUDIT HISTORY. Evaluate whether the library has undergone professional security audits. Top-tier firms like Trail of Bits, Cure53, and NCC Group matter more than unknown entities. Recent audits matter more than stale ones. Published findings matter more than vague \"clean bills of health\". Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the audit history of this library in context: ' + input['context'] + '\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor or Weak: No audit history, or audit revealed serious unaddressed issues, or unknown auditor reputation"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Decent audit but gaps in recency, scope, or transparency"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong or Excellent: Reputable recent audit by known firm with published findings and resolutions"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.5 + output['scores'][2] * 1.0)])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert security evaluator assessing UPDATE DISCIPLINE FOR SECURITY. Evaluate the library's approach to security patching, version support policies, and backporting. Software lives in time; users don't always run the latest version. Enterprise environments may take months to upgrade. Update discipline measures commitment to existing users' security. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the update discipline of this library in context: ' + input['context'] + '\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: No support policy, no backporting, security fixes only in latest version"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Unclear or minimal support policy; inconsistent backporting"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Defined policy but limited version support or slow patch timing"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clear support policy, regular backporting, transparent communication"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Exemplary version support, rapid security patching, proactive notification system"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0)])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert holistic security evaluator assessing OVERALL SECURITY POSTURE in the specific project context. Integrate all dimensions: vulnerability history, security practices, dependency chain, supply chain integrity, privilege minimization, audit history, and update discipline. Consider dimension interactions and context-specific weighting. For payments: supply chain and audits dominate. For embedded: privilege and dependencies dominate. For web: vulnerability history and practices dominate. For internal: supply chain and dependencies dominate. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Given the project context: ' + input['context'] + '\\n\\nProvide a holistic security assessment of this library. Rate its overall suitability:\\n\\nLibrary: ' + (input['items'][0] if type(input['items'][0]) == 'string' else str(input['items'][0]))}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Fatal flaws or multiple significant weaknesses; unsuitable for stated context"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Significant concerns across dimensions outweigh strengths"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Marginal: Mixed signals; some strengths but notable weaknesses"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Decent overall posture with some gaps"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Good: Solid across most dimensions with only minor gaps"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Exceptional security posture across all dimensions; strengths compound; ideal for context"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda s: [x / sum(s) if sum(s) > 0 else 1.0 / len(s) for x in s])([(output['scores'][0] * 0.01 + output['scores'][1] * 0.1 + output['scores'][2] * 0.25 + output['scores'][3] * 0.5 + output['scores'][4] * 0.75 + output['scores'][5] * 1.0)])"
+      }
+    }
+  ],
+  "output_length": {
+    "$starlark": "len(input['items'])"
+  },
+  "input_split": {
+    "$starlark": "[{'context': input['context'], 'items': [item]} for item in input['items']]"
+  },
+  "input_merge": {
+    "$starlark": "{'context': input[0]['context'], 'items': [sub['items'][0] for sub in input]}"
+  }
+}
